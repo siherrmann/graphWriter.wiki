@@ -1,0 +1,780 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>graphWriter: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/siherrmann/graphWriter/graphWriter.go (100.0%)</option>
+				
+				<option value="file1">github.com/siherrmann/graphWriter/parser/lexer.go (100.0%)</option>
+				
+				<option value="file2">github.com/siherrmann/graphWriter/parser/parser.go (92.2%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package graphWriter is a small, LLM-friendly text language for a graph of nodes, edges and
+// groups, with the parser and writer that convert between it and model.Graph. A caller builds a
+// graph from plain Go data, writes it as one compact string for a frontend or an LLM, and parses
+// what comes back into the same shape.
+package graphWriter
+
+import (
+        "fmt"
+        "sort"
+        "strings"
+
+        "github.com/siherrmann/graphWriter/model"
+        "github.com/siherrmann/graphWriter/parser"
+)
+
+// Parse reads a graphWriter document into a model.Graph. Unknown directive lines are skipped;
+// malformed ones are collected and returned together as one error wrapping model.ErrInvalid,
+// with the graph parsed from the well-formed lines.
+func Parse(text string) (model.Graph, error) {
+        <span class="cov8" title="1">return parser.NewParser().Parse(text)
+</span>}
+
+// Write renders g as a graphWriter document. The output is deterministic: graph attributes and
+// every attribute list are sorted by key, and metadata lines by node id, so the same graph always
+// gives the same text.
+func Write(g model.Graph) string {
+        <span class="cov8" title="1">var sb strings.Builder
+</span>
+        <span class="cov8" title="1">if g.Title != "" </span>{
+                <span class="cov8" title="1">fmt.Fprintf(&amp;sb, "T %s\n", g.Title)
+</span>        }
+        <span class="cov8" title="1">if g.Subtitle != "" </span>{
+                <span class="cov8" title="1">fmt.Fprintf(&amp;sb, "S %s\n", g.Subtitle)
+</span>        }
+        <span class="cov8" title="1">for _, key := range sortedKeys(g.Attributes) </span>{
+                <span class="cov8" title="1">fmt.Fprintf(&amp;sb, "A %s=%s\n", key, g.Attributes[key])
+</span>        }
+        <span class="cov8" title="1">for _, group := range g.Groups </span>{
+                <span class="cov8" title="1">fmt.Fprintf(&amp;sb, "G %s %s %s\n", group.ID, dashIfEmpty(group.Parent), group.Label)
+</span>        }
+        <span class="cov8" title="1">for _, node := range g.Nodes </span>{
+                <span class="cov8" title="1">sb.WriteString("N ")
+                sb.WriteString(node.ID)
+                sb.WriteString(optionalAttributeSuffix(node.Attributes))
+                sb.WriteString("\n")
+</span>        }
+
+        <span class="cov8" title="1">for _, group := range g.Groups </span>{
+                <span class="cov8" title="1">if group.Description != "" </span>{
+                        <span class="cov8" title="1">sb.WriteString("D ")
+                        sb.WriteString(group.ID)
+                        sb.WriteString(" ")
+                        sb.WriteString(parser.EscapeText(group.Description))
+                        sb.WriteString("\n")
+</span>                }
+        }
+        <span class="cov8" title="1">for _, node := range g.Nodes </span>{
+                <span class="cov8" title="1">if node.Description != "" </span>{
+                        <span class="cov8" title="1">sb.WriteString("D ")
+                        sb.WriteString(node.ID)
+                        sb.WriteString(" ")
+                        sb.WriteString(parser.EscapeText(node.Description))
+                        sb.WriteString("\n")
+</span>                }
+        }
+        <span class="cov8" title="1">for _, node := range sortedNodesByID(g.Nodes) </span>{
+                <span class="cov8" title="1">if len(node.Metadata) &gt; 0 </span>{
+                        <span class="cov8" title="1">sb.WriteString("M ")
+                        sb.WriteString(node.ID)
+                        sb.WriteString(optionalAttributeSuffix(node.Metadata))
+                        sb.WriteString("\n")
+</span>                }
+        }
+        <span class="cov8" title="1">for _, edge := range g.Edges </span>{
+                <span class="cov8" title="1">sb.WriteString(fmt.Sprintf("E %s %s", edge.From, edge.To))
+                sb.WriteString(optionalAttributeSuffix(edge.Attributes))
+                sb.WriteString("\n")
+</span>        }
+
+        <span class="cov8" title="1">return sb.String()</span>
+}
+
+// NewGraph returns an empty graph with the given title.
+func NewGraph(title string) *model.Graph {
+        <span class="cov8" title="1">return &amp;model.Graph{Title: title}
+</span>}
+
+// WithSubtitle sets the subtitle of g and returns g, so the builders chain.
+func WithSubtitle(g *model.Graph, subtitle string) *model.Graph {
+        <span class="cov8" title="1">g.Subtitle = subtitle
+        return g
+</span>}
+
+// AddAttribute sets a graph-level attribute of g and returns g.
+func AddAttribute(g *model.Graph, key, value string) *model.Graph {
+        <span class="cov8" title="1">if g.Attributes == nil </span>{
+                <span class="cov8" title="1">g.Attributes = map[string]string{}
+</span>        }
+        <span class="cov8" title="1">g.Attributes[key] = value
+        return g</span>
+}
+
+// AddGroup appends a group to g and returns g; parent "" makes it a top-level group.
+func AddGroup(g *model.Graph, id, parent, label string) *model.Graph {
+        <span class="cov8" title="1">g.Groups = append(g.Groups, model.Group{ID: id, Parent: parent, Label: label})
+        return g
+</span>}
+
+// AddNode appends a node with the given attributes to g and returns g.
+func AddNode(g *model.Graph, id string, attrs map[string]string) *model.Graph {
+        <span class="cov8" title="1">g.Nodes = append(g.Nodes, model.Node{ID: id, Attributes: attrs})
+        return g
+</span>}
+
+// AddEdge appends an edge from one node id to another to g and returns g.
+func AddEdge(g *model.Graph, from, to string, attrs map[string]string) *model.Graph {
+        <span class="cov8" title="1">g.Edges = append(g.Edges, model.Edge{From: from, To: to, Attributes: attrs})
+        return g
+</span>}
+
+// AddDescription sets the description of the node with the given id, or of the group when no
+// node has it, and returns g. An unknown id changes nothing.
+func AddDescription(g *model.Graph, id, description string) *model.Graph {
+        <span class="cov8" title="1">for i := range g.Nodes </span>{
+                <span class="cov8" title="1">if g.Nodes[i].ID == id </span>{
+                        <span class="cov8" title="1">g.Nodes[i].Description = description
+                        return g
+</span>                }
+        }
+        <span class="cov8" title="1">for i := range g.Groups </span>{
+                <span class="cov8" title="1">if g.Groups[i].ID == id </span>{
+                        <span class="cov8" title="1">g.Groups[i].Description = description
+                        break</span>
+                }
+        }
+        <span class="cov8" title="1">return g</span>
+}
+
+// AddMetadata sets one metadata entry of the node with the given id and returns g. An unknown id
+// changes nothing.
+func AddMetadata(g *model.Graph, nodeID, key, value string) *model.Graph {
+        <span class="cov8" title="1">for i := range g.Nodes </span>{
+                <span class="cov8" title="1">if g.Nodes[i].ID == nodeID </span>{
+                        <span class="cov8" title="1">if g.Nodes[i].Metadata == nil </span>{
+                                <span class="cov8" title="1">g.Nodes[i].Metadata = map[string]string{}
+</span>                        }
+                        <span class="cov8" title="1">g.Nodes[i].Metadata[key] = value
+                        break</span>
+                }
+        }
+        <span class="cov8" title="1">return g</span>
+}
+
+// dashIfEmpty writes an empty group parent as "-", because the G line needs a word in that place.
+func dashIfEmpty(s string) string {
+        <span class="cov8" title="1">if s == "" </span>{
+                <span class="cov8" title="1">return "-"
+</span>        }
+        <span class="cov8" title="1">return s</span>
+}
+
+// sortedNodesByID returns a copy of nodes sorted by id, leaving the order of g.Nodes untouched.
+func sortedNodesByID(nodes []model.Node) []model.Node {
+        <span class="cov8" title="1">sorted := make([]model.Node, len(nodes))
+        copy(sorted, nodes)
+        sort.Slice(sorted, func(i, j int) bool </span>{ <span class="cov8" title="1">return sorted[i].ID &lt; sorted[j].ID }</span>)
+        <span class="cov8" title="1">return sorted</span>
+}
+
+// sortedKeys returns the keys of m in order, so Write does not depend on map iteration order.
+func sortedKeys(m map[string]string) []string {
+        <span class="cov8" title="1">keys := make([]string, 0, len(m))
+        for k := range m </span>{
+                <span class="cov8" title="1">keys = append(keys, k)
+</span>        }
+        <span class="cov8" title="1">sort.Strings(keys)
+        return keys</span>
+}
+
+// writeAttributeList renders attrs as "key=value;key=value", sorted by key.
+func writeAttributeList(attrs map[string]string) string {
+        <span class="cov8" title="1">keys := sortedKeys(attrs)
+        pairs := make([]string, 0, len(keys))
+        for _, k := range keys </span>{
+                <span class="cov8" title="1">pairs = append(pairs, k+"="+attrs[k])
+</span>        }
+        <span class="cov8" title="1">return strings.Join(pairs, ";")</span>
+}
+
+// optionalAttributeSuffix is the attribute list of a line with its leading space, or "" when
+// there are no attributes.
+func optionalAttributeSuffix(attrs map[string]string) string {
+        <span class="cov8" title="1">if list := writeAttributeList(attrs); list != "" </span>{
+                <span class="cov8" title="1">return " " + list
+</span>        }
+        <span class="cov8" title="1">return ""</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package parser
+
+import (
+        "strings"
+
+        "github.com/siherrmann/graphWriter/model"
+)
+
+// wordsBeforeRest is how many words a line's tag expects before the rest of the line. Any other
+// tag expects none, so its whole line is one REST the parser can skip.
+var wordsBeforeRest = map[rune]int{
+        'G': 2, // &lt;id&gt; &lt;parent-or-"-"&gt;, then the label
+        'N': 1, // &lt;id&gt;, then the attribute list
+        'E': 2, // &lt;from&gt; &lt;to&gt;, then the attribute list
+        'M': 1, // &lt;node-id&gt;, then the metadata list
+        'D': 1, // &lt;node-or-group-id&gt;, then the description
+}
+
+// Lexer cuts a document into the tokens of its lines: TAG, WORDs, REST, NEWLINE and EOF.
+// LexAttributes splits a REST that holds an attribute list further.
+type Lexer struct {
+        input        []rune
+        char         rune
+        position     int
+        nextPosition int
+        line         int
+
+        // atLineStart is true while the next token is a line's TAG.
+        atLineStart bool
+        // wordsRemaining is how many WORDs the current line still expects before its REST.
+        wordsRemaining int
+}
+
+// NewLexer returns a lexer over input, positioned at its first character. Carriage returns are
+// dropped: the language is line based, so CRLF documents read like LF ones and no field keeps a
+// \r that Write could not reproduce.
+func NewLexer(input string) *Lexer {
+        <span class="cov8" title="1">l := &amp;Lexer{input: []rune(strings.ReplaceAll(input, "\r", "")), line: 1, atLineStart: true}
+        l.readChar()
+        return l
+</span>}
+
+// readChar advances to the next rune; past the end of input char is 0.
+func (l *Lexer) readChar() {
+        <span class="cov8" title="1">if l.nextPosition &gt;= len(l.input) </span>{
+                <span class="cov8" title="1">l.char = 0
+</span>        } else {
+                <span class="cov8" title="1">l.char = l.input[l.nextPosition]
+</span>        }
+        <span class="cov8" title="1">l.position = l.nextPosition
+        l.nextPosition++</span>
+}
+
+// NextToken returns the next token of the input: a TAG at the start of each line, then as many
+// WORDs as the tag expects (wordsBeforeRest), then the REST of the line, a NEWLINE between lines
+// and EOF at the end.
+func (l *Lexer) NextToken() model.Token {
+        <span class="cov8" title="1">if l.char == 0 </span>{
+                <span class="cov8" title="1">return model.Token{Type: model.LEXER_EOF, Line: l.line, Start: l.position, End: l.position}
+</span>        }
+
+        <span class="cov8" title="1">if l.char == '\n' </span>{
+                <span class="cov8" title="1">t := model.Token{Type: model.LEXER_NEWLINE, Literal: "\n", Line: l.line, Start: l.position, End: l.position + 1}
+                l.readChar()
+                l.line++
+                l.atLineStart = true
+                l.wordsRemaining = 0
+                return t
+</span>        }
+
+        <span class="cov8" title="1">if l.atLineStart </span>{
+                <span class="cov8" title="1">l.atLineStart = false
+                start := l.position
+                tag := l.char
+                l.readChar()
+                l.wordsRemaining = wordsBeforeRest[tag]
+                return model.Token{Type: model.LEXER_TAG, Literal: string(tag), Line: l.line, Start: start, End: start + 1}
+</span>        }
+
+        <span class="cov8" title="1">if l.char == ' ' </span>{
+                <span class="cov8" title="1">l.readChar()
+</span>        }
+        // Fields are separated by any run of spaces; only the rest of a line keeps its own leading
+        // spaces (a title may start with one).
+        <span class="cov8" title="1">for l.wordsRemaining &gt; 0 &amp;&amp; l.char == ' ' </span>{
+                <span class="cov8" title="1">l.readChar()
+</span>        }
+
+        <span class="cov8" title="1">if l.char == 0 </span>{
+                <span class="cov8" title="1">return model.Token{Type: model.LEXER_EOF, Line: l.line, Start: l.position, End: l.position}
+</span>        }
+        <span class="cov8" title="1">if l.char == '\n' </span>{
+                <span class="cov8" title="1">return l.NextToken()
+</span>        }
+
+        <span class="cov8" title="1">if l.wordsRemaining &gt; 0 </span>{
+                <span class="cov8" title="1">l.wordsRemaining--
+                return l.readWord()
+</span>        }
+        <span class="cov8" title="1">return l.readRest()</span>
+}
+
+// readWord reads one space-delimited field.
+func (l *Lexer) readWord() model.Token {
+        <span class="cov8" title="1">start := l.position
+        line := l.line
+        for l.char != 0 &amp;&amp; l.char != ' ' &amp;&amp; l.char != '\n' </span>{
+                <span class="cov8" title="1">l.readChar()
+</span>        }
+        <span class="cov8" title="1">return model.Token{Type: model.LEXER_WORD, Literal: string(l.input[start:l.position]), Line: line, Start: start, End: l.position}</span>
+}
+
+// readRest reads everything up to the end of the line.
+func (l *Lexer) readRest() model.Token {
+        <span class="cov8" title="1">start := l.position
+        line := l.line
+        for l.char != 0 &amp;&amp; l.char != '\n' </span>{
+                <span class="cov8" title="1">l.readChar()
+</span>        }
+        <span class="cov8" title="1">end := l.position
+        literal := string(l.input[start:end])
+        return model.Token{Type: model.LEXER_REST, Literal: literal, Line: line, Start: start, End: end}</span>
+}
+
+// LexAttributes splits the attribute list of a line ("key=value;key=value") into KEY, EQUALS,
+// VALUE and SEMICOLON tokens. A value keeps everything after the first "=", so it may contain
+// "=" itself; keys are trimmed.
+func LexAttributes(s string, line int) []model.Token {
+        <span class="cov8" title="1">var tokens []model.Token
+        for _, part := range strings.Split(s, ";") </span>{
+                <span class="cov8" title="1">if len(tokens) &gt; 0 </span>{
+                        <span class="cov8" title="1">tokens = append(tokens, model.Token{Type: model.LEXER_SEMICOLON, Literal: ";", Line: line})
+</span>                }
+                <span class="cov8" title="1">if strings.TrimSpace(part) == "" </span>{
+                        <span class="cov8" title="1">continue</span>
+                }
+                <span class="cov8" title="1">key, value, found := strings.Cut(part, "=")
+                tokens = append(tokens, model.Token{Type: model.LEXER_KEY, Literal: strings.TrimSpace(key), Line: line})
+                if found </span>{
+                        <span class="cov8" title="1">tokens = append(tokens, model.Token{Type: model.LEXER_EQUALS, Literal: "=", Line: line})
+                        tokens = append(tokens, model.Token{Type: model.LEXER_VALUE, Literal: value, Line: line})
+</span>                }
+        }
+        <span class="cov8" title="1">return tokens</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">// Package parser reads the graphWriter text language: a lexer that cuts a document into directive
+// lines and their fields, a parser that builds a model.Graph from them, and the escaping that
+// keeps multi-line descriptions on one line.
+package parser
+
+import (
+        "errors"
+        "fmt"
+        "strings"
+
+        "github.com/siherrmann/graphWriter/model"
+)
+
+// Parser builds a model.Graph from the tokens of a Lexer. The language has one directive per
+// line, so there is no syntax tree between the tokens and the graph.
+type Parser struct {
+        lexer        *Lexer
+        errors       []string
+        currentToken model.Token
+        peekToken    model.Token
+}
+
+// NewParser returns a parser; one parser can parse several documents one after the other.
+func NewParser() *Parser {
+        <span class="cov8" title="1">return &amp;Parser{}
+</span>}
+
+// Parse reads text into a model.Graph. Unknown directive lines are skipped; malformed ones are
+// collected and returned together as one error wrapping model.ErrInvalid, with the graph parsed
+// from the well-formed lines.
+func (p *Parser) Parse(text string) (model.Graph, error) {
+        <span class="cov8" title="1">p.errors = nil
+        p.lexer = NewLexer(text)
+        p.nextToken()
+        p.nextToken()
+</span>
+        <span class="cov8" title="1">var g model.Graph
+        for !p.currentTokenTypeIs(model.LEXER_EOF) </span>{
+                <span class="cov8" title="1">switch p.currentToken.Type </span>{
+                case model.LEXER_NEWLINE:
+                        <span class="cov8" title="1">p.nextToken()</span>
+                case model.LEXER_TAG:
+                        <span class="cov8" title="1">p.parseLine(&amp;g)</span>
+                default:
+                        <span class="cov0" title="0">p.parseError(fmt.Sprintf("line %d: unexpected %q, expected a directive tag", p.currentToken.Line, p.currentToken.Literal))
+                        p.finishLine()</span>
+                }
+        }
+
+        <span class="cov8" title="1">if len(p.errors) &gt; 0 </span>{
+                <span class="cov8" title="1">return g, fmt.Errorf("%w: %s", model.ErrInvalid, p.Errors())
+</span>        }
+        <span class="cov8" title="1">return g, nil</span>
+}
+
+// nextToken advances the current and the peek token by one.
+func (p *Parser) nextToken() {
+        <span class="cov8" title="1">p.currentToken = p.peekToken
+        p.peekToken = p.lexer.NextToken()
+</span>}
+
+// currentTokenTypeIs reports whether the current token has type t.
+func (p *Parser) currentTokenTypeIs(t model.TokenType) bool {
+        <span class="cov8" title="1">return p.currentToken.Type == t
+</span>}
+
+// parseLine parses one directive line starting at its TAG into g and moves past the line. D and
+// M lines refer to nodes and groups declared above them.
+func (p *Parser) parseLine(g *model.Graph) {
+        <span class="cov8" title="1">tag := p.currentToken.Literal
+        line := p.currentToken.Line
+        p.nextToken()
+</span>
+        <span class="cov8" title="1">switch tag </span>{
+        case "T":
+                <span class="cov8" title="1">g.Title = p.consumeRest()</span>
+        case "S":
+                <span class="cov8" title="1">g.Subtitle = p.consumeRest()</span>
+        case "A":
+                <span class="cov8" title="1">rest := p.consumeRest()
+                key, value, ok := strings.Cut(rest, "=")
+                if !ok || key == "" </span>{
+                        <span class="cov8" title="1">p.parseError(fmt.Sprintf("line %d: malformed graph attribute %q, expected key=value", line, rest))
+                        break</span>
+                }
+                <span class="cov8" title="1">if g.Attributes == nil </span>{
+                        <span class="cov8" title="1">g.Attributes = map[string]string{}
+</span>                }
+                <span class="cov8" title="1">g.Attributes[key] = value</span>
+        case "G":
+                <span class="cov8" title="1">id, idOk := p.consumeWord()
+                parent, parentOk := p.consumeWord()
+                label := p.consumeRest()
+                if !idOk || !parentOk </span>{
+                        <span class="cov8" title="1">p.parseError(fmt.Sprintf(`line %d: malformed G directive, expected "G &lt;id&gt; &lt;parent-or-"-"&gt; &lt;label&gt;"`, line))
+                        break</span>
+                }
+                <span class="cov8" title="1">if p.declared(g, id, line) </span>{
+                        <span class="cov0" title="0">break</span>
+                }
+                <span class="cov8" title="1">g.Groups = append(g.Groups, model.Group{ID: id, Parent: dashToEmpty(parent), Label: label})</span>
+        case "N":
+                <span class="cov8" title="1">id, ok := p.consumeWord()
+                attrsText := p.consumeRest()
+                if !ok </span>{
+                        <span class="cov8" title="1">p.parseError(fmt.Sprintf(`line %d: malformed N directive, expected "N &lt;id&gt; [key=value;...]"`, line))
+                        break</span>
+                }
+                <span class="cov8" title="1">if p.declared(g, id, line) </span>{
+                        <span class="cov8" title="1">break</span>
+                }
+                <span class="cov8" title="1">attrs, err := parseAttributeList(attrsText, line)
+                if err != nil </span>{
+                        <span class="cov8" title="1">p.parseError(err.Error())
+</span>                }
+                <span class="cov8" title="1">g.Nodes = append(g.Nodes, model.Node{ID: id, Attributes: attrs})</span>
+        case "E":
+                <span class="cov8" title="1">from, fromOk := p.consumeWord()
+                to, toOk := p.consumeWord()
+                attrsText := p.consumeRest()
+                if !fromOk || !toOk </span>{
+                        <span class="cov8" title="1">p.parseError(fmt.Sprintf(`line %d: malformed E directive, expected "E &lt;from&gt; &lt;to&gt; [key=value;...]"`, line))
+                        break</span>
+                }
+                <span class="cov8" title="1">attrs, err := parseAttributeList(attrsText, line)
+                if err != nil </span>{
+                        <span class="cov8" title="1">p.parseError(err.Error())
+</span>                }
+                <span class="cov8" title="1">g.Edges = append(g.Edges, model.Edge{From: from, To: to, Attributes: attrs})</span>
+        case "D":
+                <span class="cov8" title="1">id, ok := p.consumeWord()
+                text := UnescapeText(p.consumeRest())
+                if !ok </span>{
+                        <span class="cov0" title="0">p.parseError(fmt.Sprintf(`line %d: malformed D directive, expected "D &lt;id&gt; &lt;description&gt;"`, line))
+                        break</span>
+                }
+                <span class="cov8" title="1">if node := findNode(g, id); node != nil </span>{
+                        <span class="cov8" title="1">node.Description = text
+                        break</span>
+                }
+                <span class="cov0" title="0">if group := findGroup(g, id); group != nil </span>{
+                        <span class="cov0" title="0">group.Description = text
+                        break</span>
+                }
+                <span class="cov0" title="0">p.parseError(fmt.Sprintf("line %d: D directive references unknown node or group %q", line, id))</span>
+        case "M":
+                <span class="cov8" title="1">id, ok := p.consumeWord()
+                metaText := p.consumeRest()
+                if !ok </span>{
+                        <span class="cov8" title="1">p.parseError(fmt.Sprintf(`line %d: malformed M directive, expected "M &lt;node-id&gt; [key=value;...]"`, line))
+                        break</span>
+                }
+                <span class="cov8" title="1">node := findNode(g, id)
+                if node == nil </span>{
+                        <span class="cov8" title="1">p.parseError(fmt.Sprintf("line %d: M directive references unknown node %q", line, id))
+                        break</span>
+                }
+                <span class="cov8" title="1">meta, err := parseAttributeList(metaText, line)
+                if err != nil </span>{
+                        <span class="cov0" title="0">p.parseError(err.Error())
+</span>                }
+                <span class="cov8" title="1">if len(meta) &gt; 0 </span>{
+                        <span class="cov8" title="1">if node.Metadata == nil </span>{
+                                <span class="cov8" title="1">node.Metadata = map[string]string{}
+</span>                        }
+                        <span class="cov8" title="1">for k, v := range meta </span>{
+                                <span class="cov8" title="1">node.Metadata[k] = v
+</span>                        }
+                }
+        default:
+
+                <span class="cov8" title="1">p.consumeRest()</span>
+        }
+
+        <span class="cov8" title="1">p.finishLine()</span>
+}
+
+// declared reports, as a parse error, an id that a node or group of g already has: D and M lines
+// name their target by id alone, so a second declaration would make them ambiguous.
+func (p *Parser) declared(g *model.Graph, id string, line int) bool {
+        <span class="cov8" title="1">if findNode(g, id) == nil &amp;&amp; findGroup(g, id) == nil </span>{
+                <span class="cov8" title="1">return false
+</span>        }
+        <span class="cov8" title="1">p.parseError(fmt.Sprintf("line %d: id %q is already declared", line, id))
+        return true</span>
+}
+
+// consumeWord returns the current WORD and advances, or false when the current token is none.
+func (p *Parser) consumeWord() (string, bool) {
+        <span class="cov8" title="1">if !p.currentTokenTypeIs(model.LEXER_WORD) </span>{
+                <span class="cov8" title="1">return "", false
+</span>        }
+        <span class="cov8" title="1">s := p.currentToken.Literal
+        p.nextToken()
+        return s, true</span>
+}
+
+// consumeRest returns the current REST and advances, or "" when the current token is none.
+func (p *Parser) consumeRest() string {
+        <span class="cov8" title="1">if !p.currentTokenTypeIs(model.LEXER_REST) </span>{
+                <span class="cov8" title="1">return ""
+</span>        }
+        <span class="cov8" title="1">s := p.currentToken.Literal
+        p.nextToken()
+        return s</span>
+}
+
+// finishLine skips whatever is left of the current line, including its NEWLINE.
+func (p *Parser) finishLine() {
+        <span class="cov8" title="1">for !p.currentTokenTypeIs(model.LEXER_NEWLINE) &amp;&amp; !p.currentTokenTypeIs(model.LEXER_EOF) </span>{
+                <span class="cov8" title="1">p.nextToken()
+</span>        }
+        <span class="cov8" title="1">if p.currentTokenTypeIs(model.LEXER_NEWLINE) </span>{
+                <span class="cov8" title="1">p.nextToken()
+</span>        }
+}
+
+// parseError records one problem; Parse keeps going so it can report every malformed line at once.
+func (p *Parser) parseError(msg string) {
+        <span class="cov8" title="1">p.errors = append(p.errors, msg)
+</span>}
+
+// Errors returns the problems of the last Parse, joined with "; ", or "" when there were none.
+func (p *Parser) Errors() string {
+        <span class="cov8" title="1">return strings.Join(p.errors, "; ")
+</span>}
+
+// parseAttributeList parses the attribute list of a line into a map. Empty keys and keys without
+// a value are errors; the well-formed pairs are returned with them.
+func parseAttributeList(s string, line int) (map[string]string, error) {
+        <span class="cov8" title="1">tokens := LexAttributes(s, line)
+        if len(tokens) == 0 </span>{
+                <span class="cov8" title="1">return nil, nil
+</span>        }
+
+        <span class="cov8" title="1">attrs := make(map[string]string, (len(tokens)+1)/2)
+        var errs []string
+        for i := 0; i &lt; len(tokens); </span>{
+                <span class="cov8" title="1">if tokens[i].Type != model.LEXER_KEY </span>{
+                        <span class="cov0" title="0">i++
+                        continue</span>
+                }
+                <span class="cov8" title="1">key := tokens[i].Literal
+                i++
+                if key == "" </span>{
+                        <span class="cov8" title="1">errs = append(errs, fmt.Sprintf("line %d: empty attribute key", line))
+</span>                }
+                <span class="cov8" title="1">if i+1 &lt; len(tokens) &amp;&amp; tokens[i].Type == model.LEXER_EQUALS &amp;&amp; tokens[i+1].Type == model.LEXER_VALUE </span>{
+                        <span class="cov8" title="1">attrs[key] = tokens[i+1].Literal
+                        i += 2
+</span>                } else <span class="cov8" title="1">if key != "" </span>{
+                        <span class="cov8" title="1">errs = append(errs, fmt.Sprintf("line %d: attribute %q has no value, expected key=value", line, key))
+</span>                }
+                <span class="cov8" title="1">for i &lt; len(tokens) &amp;&amp; tokens[i].Type != model.LEXER_SEMICOLON </span>{
+                        <span class="cov0" title="0">i++
+</span>                }
+                <span class="cov8" title="1">if i &lt; len(tokens) </span>{
+                        <span class="cov8" title="1">i++
+</span>                }
+        }
+
+        <span class="cov8" title="1">if len(errs) &gt; 0 </span>{
+                <span class="cov8" title="1">return attrs, errors.New(strings.Join(errs, "; "))
+</span>        }
+        <span class="cov8" title="1">return attrs, nil</span>
+}
+
+// dashToEmpty reads the "-" placeholder of a group parent as "" (top-level).
+func dashToEmpty(s string) string {
+        <span class="cov8" title="1">if s == "-" </span>{
+                <span class="cov8" title="1">return ""
+</span>        }
+        <span class="cov8" title="1">return s</span>
+}
+
+// findNode returns the node of g with the given id, or nil.
+func findNode(g *model.Graph, id string) *model.Node {
+        <span class="cov8" title="1">for i := range g.Nodes </span>{
+                <span class="cov8" title="1">if g.Nodes[i].ID == id </span>{
+                        <span class="cov8" title="1">return &amp;g.Nodes[i]
+</span>                }
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+// findGroup returns the group of g with the given id, or nil.
+func findGroup(g *model.Graph, id string) *model.Group {
+        <span class="cov8" title="1">for i := range g.Groups </span>{
+                <span class="cov8" title="1">if g.Groups[i].ID == id </span>{
+                        <span class="cov8" title="1">return &amp;g.Groups[i]
+</span>                }
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+// EscapeText makes multi-line text fit on one line: a backslash becomes `\\`, a newline `\n`,
+// and carriage returns are dropped. UnescapeText reverses it.
+func EscapeText(s string) string {
+        <span class="cov8" title="1">s = strings.ReplaceAll(s, "\r", "")
+        s = strings.ReplaceAll(s, `\`, `\\`)
+        return strings.ReplaceAll(s, "\n", `\n`)
+</span>}
+
+// UnescapeText reverses EscapeText: `\n` becomes a newline and `\\` a backslash; any other
+// backslash is kept as it is.
+func UnescapeText(s string) string {
+        <span class="cov8" title="1">if !strings.Contains(s, `\`) </span>{
+                <span class="cov8" title="1">return s
+</span>        }
+        <span class="cov8" title="1">var sb strings.Builder
+        for i := 0; i &lt; len(s); i++ </span>{
+                <span class="cov8" title="1">if s[i] == '\\' &amp;&amp; i+1 &lt; len(s) </span>{
+                        <span class="cov8" title="1">switch s[i+1] </span>{
+                        case 'n':
+                                <span class="cov8" title="1">sb.WriteByte('\n')
+                                i++
+                                continue</span>
+                        case '\\':
+                                <span class="cov8" title="1">sb.WriteByte('\\')
+                                i++
+                                continue</span>
+                        }
+                }
+                <span class="cov8" title="1">sb.WriteByte(s[i])</span>
+        }
+        <span class="cov8" title="1">return sb.String()</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
